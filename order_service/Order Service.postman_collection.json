@@ -1,0 +1,81 @@
+{
+  "info": {
+    "_postman_id": "9b9bbd5b-4f8d-4f0a-8e22-7a60a8c728c7",
+    "name": "Order Service (Microservicio de Pedidos)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "order_service_url",
+      "value": "http://localhost:8003",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "product_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "quantity",
+      "value": "2",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "POST Create Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": {{user_id}},\n  \"products\": [\n    {\n      \"product_id\": {{product_id}},\n      \"quantity\": {{quantity}}\n    }\n  ]\n}"
+        },
+        "url": "{{order_service_url}}/api/orders/",
+        "description": "Crea un pedido. El servicio valida usuario (Identity Service) y productos/stock (Product Service) antes de registrar el pedido en DB."
+      }
+    },
+    {
+      "name": "GET Order Detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{order_service_url}}/api/orders/{{order_id}}/",
+        "description": "Obtiene el detalle/estado del pedido."
+      }
+    },
+    {
+      "name": "PATCH Update Order Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"PAGADO\"\n}"
+        },
+        "url": "{{order_service_url}}/api/orders/{{order_id}}/status/",
+        "description": "Actualiza el estado del pedido. Valores válidos: PENDIENTE | PAGADO | ENVIADO."
+      }
+    }
+  ]
+}
