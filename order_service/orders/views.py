@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import transaction
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 
 from .models import Order, OrderItem
@@ -24,12 +25,21 @@ class OrderViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, viewsets.
 			return OrderStatusUpdateSerializer
 		return OrderSerializer
 
+	def get_permissions(self):
+		# POST /orders/ y GET /orders/<id>/ requieren JWT válido de api-usuarios-autenticacion
+		# PATCH /orders/<id>/status/ lo llaman otros microservicios (Equipo 4 y 5), también con JWT
+		return [IsAuthenticated()]
+
 	def create(self, request, *args, **kwargs):
 		serializer = self.get_serializer(data=request.data)
 		serializer.is_valid(raise_exception=True)
 
-		user_id: int = serializer.validated_data['user_id']
+		# user_id viene del JWT, no del body
+		user_id: int = request.user.id
 		products: list[dict] = serializer.validated_data['products']
+
+		# Token raw string para reenviar al Product Service
+		auth_token: str | None = request.auth if isinstance(request.auth, str) else None
 
 		profile = fetch_user_profile(user_id)
 		if profile is None:
@@ -43,7 +53,7 @@ class OrderViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, viewsets.
 			product_id = int(product_req['product_id'])
 			quantity = int(product_req['quantity'])
 
-			product = fetch_product(product_id)
+			product = fetch_product(product_id, auth_token=auth_token)
 			if product is None:
 				return Response(
 					{'error': 'Producto no encontrado.', 'product_id': product_id},
@@ -91,7 +101,7 @@ class OrderViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, viewsets.
 			stock_reduction_items.append({'id': product_id, 'cantidad': quantity})
 
 		# Reducir stock antes de crear el pedido (evita pedidos huérfanos si falla el inventario)
-		reduce_stock(stock_reduction_items)
+		reduce_stock(stock_reduction_items, auth_token=auth_token)
 
 		with transaction.atomic():
 			order = Order.objects.create(user_id=user_id, total=total, status=Order.Status.PENDING)

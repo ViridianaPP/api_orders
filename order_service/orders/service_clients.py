@@ -26,9 +26,19 @@ class ExternalServiceBadResponse(APIException):
     default_code = 'external_service_bad_response'
 
 
-def _request(method: str, url: str, *, json: dict[str, Any] | None = None, timeout: int = 5) -> ExternalServiceResponse:
+def _request(
+    method: str,
+    url: str,
+    *,
+    json: dict[str, Any] | None = None,
+    auth_token: str | None = None,
+    timeout: int = 5,
+) -> ExternalServiceResponse:
+    headers = {}
+    if auth_token:
+        headers['Authorization'] = f'Bearer {auth_token}'
     try:
-        response = requests.request(method, url, json=json, timeout=timeout)
+        response = requests.request(method, url, json=json, headers=headers, timeout=timeout)
         data = None
         if response.content:
             try:
@@ -43,6 +53,7 @@ def _request(method: str, url: str, *, json: dict[str, Any] | None = None, timeo
 
 
 def fetch_user_profile(user_id: int) -> dict[str, Any] | None:
+    """Identity Service es AllowAny, no requiere token."""
     url = f"{settings.IDENTITY_SERVICE_URL}/api/users/{user_id}/profile/"
     res = _request('GET', url)
 
@@ -57,9 +68,10 @@ def fetch_user_profile(user_id: int) -> dict[str, Any] | None:
     })
 
 
-def fetch_product(product_id: int) -> dict[str, Any] | None:
+def fetch_product(product_id: int, auth_token: str | None = None) -> dict[str, Any] | None:
+    """Product Service requiere JWT — se reenvía el token del usuario."""
     url = f"{settings.PRODUCT_SERVICE_URL}/api/products/{product_id}/"
-    res = _request('GET', url)
+    res = _request('GET', url, auth_token=auth_token)
 
     if res.status_code == 404:
         return None
@@ -72,7 +84,7 @@ def fetch_product(product_id: int) -> dict[str, Any] | None:
     })
 
 
-def reduce_stock(items: list[dict[str, int]]) -> None:
+def reduce_stock(items: list[dict[str, int]], auth_token: str | None = None) -> None:
     """Reduce stock en Product Service.
 
     Formato esperado por Product Service (según implementación del equipo 2):
@@ -83,7 +95,7 @@ def reduce_stock(items: list[dict[str, int]]) -> None:
     """
 
     url = f"{settings.PRODUCT_SERVICE_URL}/api/products/reduce-stock/"
-    res = _request('POST', url, json=items)
+    res = _request('POST', url, json=items, auth_token=auth_token)
 
     if 200 <= res.status_code < 300:
         return

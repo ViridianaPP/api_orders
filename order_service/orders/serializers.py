@@ -23,7 +23,7 @@ class OrderProductInputSerializer(serializers.Serializer):
 
 
 class OrderCreateSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField(min_value=1)
+    # user_id se extrae del JWT (request.user.id), no se acepta del body
     products = OrderProductInputSerializer(many=True)
 
 
